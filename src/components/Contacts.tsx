@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { Contact, ContactInput } from '../cloud/api'
 import type { Cloud } from '../cloud/context'
 import { Modal } from './Modal'
@@ -30,14 +30,18 @@ function matches(contact: Contact, query: string) {
   )
 }
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
+function Row({ label, children, action }: { label: string; children: ReactNode; action?: ReactNode }) {
   return (
     <div className="vault-field">
       <dt>{label}</dt>
       <dd className="pre">{children}</dd>
+      {action}
     </div>
   )
 }
+
+/** How long a copy button says "Copied" before going back to "Copy". */
+const COPIED_MS = 2000
 
 const websiteHref = (url: string) => (/^https?:\/\//i.test(url) ? url : `https://${url}`)
 
@@ -48,6 +52,21 @@ export function ContactsDialog({ cloud, onClose }: { cloud: Cloud; onClose: () =
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState<{ id: string | null; draft: ContactInput } | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [copied, setCopied] = useState<string | null>(null)
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+
+  useEffect(() => () => clearTimeout(copiedTimer.current), [])
+
+  const copyEmail = async (contact: Contact) => {
+    try {
+      await navigator.clipboard.writeText(contact.email)
+    } catch {
+      window.prompt(`Copy email of ${contact.name}`, contact.email)
+    }
+    setCopied(contact.id)
+    clearTimeout(copiedTimer.current)
+    copiedTimer.current = setTimeout(() => setCopied(null), COPIED_MS)
+  }
 
   const load = useCallback(async () => {
     try {
@@ -195,7 +214,19 @@ export function ContactsDialog({ cloud, onClose }: { cloud: Cloud; onClose: () =
               </div>
               <dl className="vault-fields">
                 {c.email && (
-                  <Row label="Email">
+                  <Row
+                    label="Email"
+                    action={
+                      <button
+                        type="button"
+                        className="button ghost small"
+                        aria-label={`Copy email of ${c.name}`}
+                        onClick={() => copyEmail(c)}
+                      >
+                        <span aria-live="polite">{copied === c.id ? 'Copied' : 'Copy'}</span>
+                      </button>
+                    }
+                  >
                     <a href={`mailto:${c.email}`}>{c.email}</a>
                   </Row>
                 )}
