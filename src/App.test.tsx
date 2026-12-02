@@ -1097,6 +1097,13 @@ describe('accounts and sharing', () => {
     expect(within(dialog).getByRole('link', { name: 'alex@acme.test' })).toHaveAttribute('href', 'mailto:alex@acme.test')
     expect(within(dialog).getByRole('link', { name: '+66 81 234 5678' })).toHaveAttribute('href', 'tel:+66812345678')
 
+    const copyEmail = within(dialog).getByRole('button', { name: 'Copy email of Alex Kim' })
+    expect(copyEmail).toHaveTextContent('Copy')
+    await user.click(copyEmail)
+    expect(await navigator.clipboard.readText()).toBe('alex@acme.test')
+    expect(copyEmail).toHaveTextContent('Copied')
+    await waitFor(() => expect(copyEmail).toHaveTextContent(/^Copy$/), { timeout: 3000 })
+
     await user.type(within(dialog).getByLabelText('Search contacts'), 'nobody')
     expect(within(dialog).getByText(/No contacts match/)).toBeInTheDocument()
     await user.clear(within(dialog).getByLabelText('Search contacts'))
